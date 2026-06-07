@@ -2,6 +2,8 @@ import { dbService } from './database';
 import type { Bar } from './database';
 import { datafeedService } from './datafeed';
 
+import { tradingEngine } from './tradingEngine';
+
 export type ReplayListener = (state: ReplayState) => void;
 
 export interface ReplayState {
@@ -25,6 +27,8 @@ class ReplayEngine {
   public activeTimeframe = '';
   
   private playInterval: any = null;
+  private activeTicks: number[] = [];
+  private activeTickIndex = 0;
 
   public subscribe(listener: ReplayListener): () => void {
     this.listeners.add(listener);
@@ -58,29 +62,72 @@ class ReplayEngine {
   public async startReplay(
     symbol: string,
     timeframe: string,
-    startIndex = 10
+    startIndex = 10,
+    options?: {
+      chunkIndexes?: number[];
+      targetTime?: number | null;
+    }
   ): Promise<void> {
-    this.stop(); // Stop any active playback
+    this.pause(); // Pause any active automatic playback, but keep replay mode enabled
 
-    const bars = await dbService.getCandles(symbol, timeframe);
+    // Synchronously update active target info immediately to prevent race conditions during DB read
+    this.activeSymbol = symbol;
+    this.activeTimeframe = timeframe;
+    this.fullData = []; // Clear current fullData synchronously
+    
+    // Synchronously configure datafeed to run on replay mode for the new target symbol/timeframe
+    datafeedService.isReplayMode = true;
+    datafeedService.replaySymbol = symbol;
+    datafeedService.replayTimeframe = timeframe;
+    datafeedService.replayFullData = []; // Clear old data synchronously to prevent leakage
+    datafeedService.clearCache();
+
+    const bars = options?.chunkIndexes && options.chunkIndexes.length > 0
+      ? await dbService.getCandlesForChunks(symbol, timeframe, options.chunkIndexes)
+      : await dbService.getCandles(symbol, timeframe);
     if (bars.length === 0) {
+      datafeedService.isReplayMode = false;
       throw new Error(`No bars found locally for ${symbol} (${timeframe}) to replay.`);
     }
 
     this.fullData = bars;
-    this.activeSymbol = symbol;
-    this.activeTimeframe = timeframe;
     
-    // Clamp start index
-    this.currentIndex = Math.max(10, Math.min(startIndex, bars.length - 1));
-    // Configure Datafeed to run on Replay mode
-    datafeedService.isReplayMode = true;
+    let resolvedStartIndex = startIndex;
+    if (options?.targetTime) {
+      let closestIdx = 0;
+      let minDiff = Infinity;
+
+      for (let i = 0; i < bars.length; i++) {
+        if (bars[i].time <= options.targetTime) {
+          const diff = options.targetTime - bars[i].time;
+          if (diff < minDiff) {
+            minDiff = diff;
+            closestIdx = i;
+          }
+        }
+      }
+
+      resolvedStartIndex = closestIdx;
+    }
+
+    // Clamp start index while keeping enough warm-up bars when available.
+    const lowerBound = Math.min(10, bars.length - 1);
+    this.currentIndex = Math.max(lowerBound, Math.min(resolvedStartIndex, bars.length - 1));
+    
+    // Set final active index and full data list on datafeed
     datafeedService.replayCurrentIndex = this.currentIndex;
     datafeedService.replayFullData = this.fullData;
     datafeedService.clearCache();
 
     // Reset chart cache to load bars up to the replay start point
     datafeedService.resetChartCache(symbol, timeframe);
+    if ((window as any).tvWidget) {
+      try {
+        (window as any).tvWidget.activeChart().resetData();
+      } catch (e) {
+        console.log('Failed to resetData on startReplay:', e);
+      }
+    }
 
     // Save states to DB
     await dbService.saveSetting('active_symbol', symbol);
@@ -92,7 +139,7 @@ class ReplayEngine {
   }
 
   /**
-   * Play automatic stepping
+   * Play automatic stepping with real-time sub-tick simulation
    */
   public play(): void {
     if (this.isPlaying || this.fullData.length === 0) return;
@@ -100,13 +147,84 @@ class ReplayEngine {
     this.isPlaying = true;
     this.notify();
 
-    this.playInterval = setInterval(() => {
-      if (this.currentIndex < this.fullData.length - 1) {
-        this.stepNext();
-      } else {
-        this.pause();
+    // Only run intra-bar tick simulation if speed is slow enough (>= 500ms)
+    const useSubTicks = this.speed >= 500;
+
+    if (useSubTicks) {
+      // Determine number of ticks and tick interval
+      let numTicks = 20;
+      if (this.speed === 500) {
+        numTicks = 10;
       }
-    }, this.speed);
+      
+      const tickInterval = this.speed / numTicks;
+      
+      // Initialize ticks for the first bar
+      let nextBarIndex = this.currentIndex + 1;
+      let nextBar = this.fullData[nextBarIndex];
+      if (!nextBar) {
+        this.pause();
+        return;
+      }
+
+      this.activeTicks = generateTicksForBar(nextBar, numTicks);
+      this.activeTickIndex = 0;
+
+      let currentHigh = nextBar.open;
+      let currentLow = nextBar.open;
+
+      this.playInterval = setInterval(() => {
+        if (this.activeTickIndex >= this.activeTicks.length) {
+          // Finished the current bar, move to the next
+          this.currentIndex++;
+          datafeedService.replayCurrentIndex = this.currentIndex;
+          dbService.saveSetting('active_replay_index', this.currentIndex);
+          
+          this.notify();
+
+          // Prepare next bar
+          nextBarIndex = this.currentIndex + 1;
+          nextBar = this.fullData[nextBarIndex];
+          if (!nextBar) {
+            this.pause();
+            return;
+          }
+
+          this.activeTicks = generateTicksForBar(nextBar, numTicks);
+          this.activeTickIndex = 0;
+          currentHigh = nextBar.open;
+          currentLow = nextBar.open;
+        }
+
+        const tickPrice = this.activeTicks[this.activeTickIndex];
+        currentHigh = Math.max(currentHigh, tickPrice);
+        currentLow = Math.min(currentLow, tickPrice);
+
+        const simBar: Bar = {
+          ...nextBar,
+          high: currentHigh,
+          low: currentLow,
+          close: tickPrice
+        };
+
+        // Push tick to datafeed
+        datafeedService.pushNextBar(this.activeSymbol, this.activeTimeframe, simBar);
+        
+        // Drive trading engine updates for floating PnL & SL/TP checks in real-time
+        tradingEngine.onReplayTick(simBar);
+
+        this.activeTickIndex++;
+      }, tickInterval);
+    } else {
+      // High-speed playback: print 1 full bar instantly per cycle
+      this.playInterval = setInterval(() => {
+        if (this.currentIndex < this.fullData.length - 1) {
+          this.stepNext();
+        } else {
+          this.pause();
+        }
+      }, this.speed);
+    }
   }
 
   /**
@@ -161,6 +279,13 @@ class ReplayEngine {
 
     // Reset chart cache to force TradingView to request getBars up to the new cursor index
     datafeedService.resetChartCache(this.activeSymbol, this.activeTimeframe);
+    if ((window as any).tvWidget) {
+      try {
+        (window as any).tvWidget.activeChart().resetData();
+      } catch (e) {
+        console.log('Failed to resetData on seekTo:', e);
+      }
+    }
     dbService.saveSetting('active_replay_index', this.currentIndex);
     this.notify();
   }
@@ -210,12 +335,69 @@ class ReplayEngine {
     this.activeTimeframe = '';
 
     datafeedService.isReplayMode = false;
+    datafeedService.replaySymbol = '';
+    datafeedService.replayTimeframe = '';
     datafeedService.replayCurrentIndex = 0;
     datafeedService.replayFullData = [];
     datafeedService.clearCache();
+
+    // Reset chart cache to show full series again on exit
+    datafeedService.resetChartCache(this.activeSymbol, this.activeTimeframe);
+    if ((window as any).tvWidget) {
+      try {
+        (window as any).tvWidget.activeChart().resetData();
+      } catch (e) {
+        console.log('Failed to resetData on stop:', e);
+      }
+    }
 
     this.notify();
   }
 }
 
+function generateTicksForBar(bar: Bar, numTicks: number): number[] {
+  const { open, high, low, close } = bar;
+  const ticks: number[] = [];
+  
+  // Decide the order of extremes
+  const isBullish = close >= open;
+  const targets = isBullish ? [open, low, high, close] : [open, high, low, close];
+  
+  // Distribute numTicks among the three segments
+  const seg1Ticks = Math.max(2, Math.floor(numTicks * 0.25));
+  const seg2Ticks = Math.max(3, Math.floor(numTicks * 0.5));
+  const seg3Ticks = numTicks - seg1Ticks - seg2Ticks;
+  
+  const generateSegment = (start: number, end: number, steps: number) => {
+    const segment: number[] = [];
+    for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      let val = start + (end - start) * t;
+      if (i > 0 && i < steps - 1) {
+        const range = Math.max(0.0001, high - low);
+        const noise = (Math.random() - 0.5) * range * 0.15;
+        val += noise;
+        val = Math.max(low, Math.min(high, val));
+      }
+      segment.push(val);
+    }
+    return segment;
+  };
+  
+  const part1 = generateSegment(targets[0], targets[1], seg1Ticks);
+  const part2 = generateSegment(targets[1], targets[2], seg2Ticks);
+  const part3 = generateSegment(targets[2], targets[3], seg3Ticks);
+  
+  ticks.push(...part1);
+  ticks.push(...part2.slice(1));
+  ticks.push(...part3.slice(1));
+  
+  if (ticks.length > 0) {
+    ticks[ticks.length - 1] = close;
+  }
+  
+  return ticks;
+}
+
 export const replayEngine = new ReplayEngine();
+datafeedService.replayEngine = replayEngine;

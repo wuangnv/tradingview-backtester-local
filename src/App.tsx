@@ -1,15 +1,20 @@
 import { useState, useEffect, useRef } from 'react';
 import { dbService } from './services/database';
 import { replayEngine } from './services/replayEngine';
+import { downloaderService } from './services/downloader';
+import type { ChunkMetadata } from './services/downloader';
 import { datafeedService } from './services/datafeed';
+import { tradingEngine } from './services/tradingEngine';
 import type { BacktestSession } from './services/supabaseClient';
 import { DataManager } from './components/DataManager';
-import { TradingPanel } from './components/TradingPanel';
+import { OrderPanel } from './components/OrderPanel';
+import { PaperTradingPanel } from './components/PaperTradingPanel';
 import { ReplayController } from './components/ReplayController';
 import { AuthSync } from './components/AuthSync';
+import { PlaybookPanel } from './components/PlaybookPanel';
 import { 
   TrendingUp, BarChart2, Database, Cloud, 
-  Menu, X
+  Menu, X, PanelRightOpen, PanelRightClose, BookOpen
 } from 'lucide-react';
 import './App.css';
 
@@ -20,16 +25,146 @@ declare global {
   }
 }
 
+interface EnsureDataResult {
+  ok: boolean;
+  chunkIndexes: number[];
+  targetChunkIndex: number | null;
+}
+
 function App() {
   const [activeSymbol, setActiveSymbol] = useState('EURUSD');
   const [activeTimeframe, setActiveTimeframe] = useState('H1');
-  const [activeTab, setActiveTab] = useState<'chart' | 'data' | 'trading' | 'sync'>('chart');
+  const [activeTab, setActiveTab] = useState<'chart' | 'data' | 'trading' | 'playbook' | 'sync'>('chart');
   
   const [isMobile, setIsMobile] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-
+  const [tradingPanelOpen, setTradingPanelOpen] = useState(true);
+  const [isPreloading, setIsPreloading] = useState(true);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  
+  // Track shapes drawn on the chart: positionId -> { entry?: shapeId, sl?: shapeId, tp?: shapeId }
+  const positionShapesRef = useRef<Record<string, { entry?: any; sl?: any; tp?: any }>>({});
+
+  // Synchronize trading positions with TradingView chart drawings
+  const syncPositionLines = () => {
+    const widget = window.tvWidget;
+    if (!widget) return;
+
+    try {
+      const chart = widget.activeChart();
+      const activePositions = tradingEngine.positions;
+      const currentPosIds = new Set(activePositions.map(p => p.id));
+      const positionShapes = positionShapesRef.current;
+
+      // 1. Remove shapes for positions that no longer exist (e.g. closed or SL/TP hit)
+      for (const posId in positionShapes) {
+        if (!currentPosIds.has(posId)) {
+          const shapes = positionShapes[posId];
+          try {
+            if (shapes.entry) chart.removeEntity(shapes.entry);
+            if (shapes.sl) chart.removeEntity(shapes.sl);
+            if (shapes.tp) chart.removeEntity(shapes.tp);
+          } catch (e) {
+            console.log('Failed to remove shape entities for closed position:', posId, e);
+          }
+          delete positionShapes[posId];
+        }
+      }
+
+      // 2. Draw lines for active positions that match activeSymbol
+      for (const pos of activePositions) {
+        if (pos.symbol.toUpperCase() === activeSymbol.toUpperCase()) {
+          if (!positionShapes[pos.id]) {
+            positionShapes[pos.id] = {};
+          }
+          const shapes = positionShapes[pos.id];
+
+          // 2a. Draw Entry line
+          if (!shapes.entry) {
+            try {
+              shapes.entry = chart.createShape(
+                { time: pos.entryTime, price: pos.entryPrice },
+                {
+                  shape: 'horizontal_line',
+                  text: `${pos.type} ${pos.size} Lot @ ${pos.entryPrice.toFixed(4)}`,
+                  overrides: {
+                    linecolor: pos.type === 'BUY' ? '#26a69a' : '#ef5350',
+                    linewidth: 1,
+                    linestyle: 1, // dashed
+                    textcolor: pos.type === 'BUY' ? '#26a69a' : '#ef5350',
+                    fontsize: 10,
+                    showLabel: true,
+                    horzLabelsAlign: 'left'
+                  }
+                }
+              );
+            } catch (e) {
+              console.log('Failed to draw entry shape:', pos.id, e);
+            }
+          }
+
+          // 2b. Draw Stop Loss (SL) line
+          if (pos.sl && !shapes.sl) {
+            try {
+              shapes.sl = chart.createShape(
+                { time: pos.entryTime, price: pos.sl },
+                {
+                  shape: 'horizontal_line',
+                  text: `SL @ ${pos.sl.toFixed(4)}`,
+                  overrides: {
+                    linecolor: '#ef5350',
+                    linewidth: 1,
+                    linestyle: 2, // dotted
+                    textcolor: '#ef5350',
+                    fontsize: 10,
+                    showLabel: true,
+                    horzLabelsAlign: 'left'
+                  }
+                }
+              );
+            } catch (e) {
+              console.log('Failed to draw SL shape:', pos.id, e);
+            }
+          }
+
+          // 2c. Draw Take Profit (TP) line
+          if (pos.tp && !shapes.tp) {
+            try {
+              shapes.tp = chart.createShape(
+                { time: pos.entryTime, price: pos.tp },
+                {
+                  shape: 'horizontal_line',
+                  text: `TP @ ${pos.tp.toFixed(4)}`,
+                  overrides: {
+                    linecolor: '#26a69a',
+                    linewidth: 1,
+                    linestyle: 2, // dotted
+                    textcolor: '#26a69a',
+                    fontsize: 10,
+                    showLabel: true,
+                    horzLabelsAlign: 'left'
+                  }
+                }
+              );
+            } catch (e) {
+              console.log('Failed to draw TP shape:', pos.id, e);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[SyncShapes] Error executing syncPositionLines:', err);
+    }
+  };
+
+  // Subscribe to trading positions to sync visual lines on chart
+  useEffect(() => {
+    const unsubscribe = tradingEngine.subscribe(() => {
+      syncPositionLines();
+    });
+    return () => unsubscribe();
+  }, [activeSymbol]);
 
   // Responsive layout check
   useEffect(() => {
@@ -49,9 +184,95 @@ function App() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Helper to ensure data is loaded automatically for symbol and timeframe
+  const ensureDataLoaded = async (symbol: string, timeframe: string, targetTime?: number | null): Promise<EnsureDataResult> => {
+    try {
+      const meta = await downloaderService.loadMetadata(symbol, timeframe);
+      if (!meta || !meta.chunks || meta.chunks.length === 0) {
+        return { ok: false, chunkIndexes: [], targetChunkIndex: null };
+      }
+
+      // Find the appropriate chunk to load based on the target timestamp
+      let targetChunkIndex = meta.chunks[meta.chunks.length - 1].index;
+      if (targetTime) {
+        // Find the chunk containing targetTime
+        const matchingChunk = meta.chunks.find(
+          c => c.firstTime <= targetTime && c.lastTime >= targetTime
+        );
+        if (matchingChunk) {
+          targetChunkIndex = matchingChunk.index;
+        } else {
+          // If targetTime is greater than the last chunk's lastTime, load the last chunk
+          const lastChunk = meta.chunks[meta.chunks.length - 1];
+          if (targetTime > lastChunk.lastTime) {
+            targetChunkIndex = lastChunk.index;
+          } else {
+            // Find closest chunk
+            let minDiff = Infinity;
+            let closestIdx = 0;
+            for (const chunk of meta.chunks) {
+              const diff = Math.min(Math.abs(chunk.firstTime - targetTime), Math.abs(chunk.lastTime - targetTime));
+              if (diff < minDiff) {
+                minDiff = diff;
+                closestIdx = chunk.index;
+              }
+            }
+            targetChunkIndex = closestIdx;
+          }
+        }
+      } else {
+        // If no targetTime is provided, load the latest chunk so the chart opens with current data
+        targetChunkIndex = meta.chunks[meta.chunks.length - 1].index;
+      }
+
+      const hasChunk = await dbService.hasCandlesChunk(symbol, timeframe, targetChunkIndex);
+      if (!hasChunk) {
+        console.log(`[Auto-Loader] Downloading missing target chunk ${targetChunkIndex} for ${symbol} (${timeframe})...`);
+        await downloaderService.loadCandlesChunk(symbol, timeframe, targetChunkIndex);
+      }
+
+      const neighborChunks = meta.chunks.filter((chunk: ChunkMetadata) => (
+        chunk.index === targetChunkIndex - 1 || chunk.index === targetChunkIndex + 1
+      ));
+
+      for (const chunk of neighborChunks) {
+        dbService.hasCandlesChunk(symbol, timeframe, chunk.index)
+          .then(hasNeighbor => {
+            if (!hasNeighbor) {
+              return downloaderService.loadCandlesChunk(symbol, timeframe, chunk.index);
+            }
+            return null;
+          })
+          .catch((err: any) => {
+            console.warn(`[Auto-Loader] Background prefetch failed for chunk ${chunk.index}:`, err.message);
+          });
+      }
+
+      return { ok: true, chunkIndexes: [targetChunkIndex], targetChunkIndex };
+    } catch (err) {
+      console.error('[Auto-Loader] Failed to auto-load data:', err);
+      return { ok: false, chunkIndexes: [], targetChunkIndex: null };
+    }
+  };
+
+  // Register global hooks for bottom-up datafeed auto-sync notifications
+  useEffect(() => {
+    (window as any).syncTimeframeState = (tf: string) => {
+      setActiveTimeframe(tf);
+    };
+    (window as any).syncSymbolState = (sym: string) => {
+      setActiveSymbol(sym);
+    };
+    return () => {
+      delete (window as any).syncTimeframeState;
+      delete (window as any).syncSymbolState;
+    };
+  }, []);
+
   // Initialize defaults
   useEffect(() => {
     const initDefaults = async () => {
+      setIsPreloading(true);
       const sym = await dbService.getSetting('active_symbol', 'EURUSD');
       const tf = await dbService.getSetting('active_timeframe', 'H1');
       const idx = await dbService.getSetting('active_replay_index', 10);
@@ -59,11 +280,18 @@ function App() {
       setActiveSymbol(sym);
       setActiveTimeframe(tf);
 
+      // Automatically ensure data is loaded before starting replay
+      const preload = await ensureDataLoaded(sym, tf);
+
       // Initialize Replay engine for the cached symbol/timeframe
       try {
-        await replayEngine.startReplay(sym, tf, idx);
+        await replayEngine.startReplay(sym, tf, idx, {
+          chunkIndexes: preload.chunkIndexes
+        });
       } catch (e) {
-        console.log('No local cache found initially. Waiting for user import...');
+        console.log('Failed to initialize Replay engine on default load:', e);
+      } finally {
+        setIsPreloading(false);
       }
     };
     initDefaults();
@@ -72,7 +300,32 @@ function App() {
   // Initialize and reload TradingView Widget
   useEffect(() => {
     if (!activeSymbol || !activeTimeframe) return;
+
+    if (window.tvWidget) {
+      try {
+        const chart = window.tvWidget.activeChart();
+        const currentSymbol = chart.symbol();
+        const currentRes = chart.resolution();
+        const targetRes = datafeedService.mapTimeframeToResolution(activeTimeframe);
+        
+        if (currentSymbol.toUpperCase() !== activeSymbol.toUpperCase()) {
+          console.log(`[Widget Update] Dynamically setting symbol to ${activeSymbol}`);
+          chart.setSymbol(activeSymbol);
+        }
+        if (currentRes !== targetRes) {
+          console.log(`[Widget Update] Dynamically setting resolution to ${targetRes} (${activeTimeframe})`);
+          chart.setResolution(targetRes);
+        }
+        syncPositionLines();
+      } catch (e) {
+        console.warn('[Widget Update] Error setting symbol/resolution dynamically:', e);
+      }
+      return;
+    }
     
+    // Clear tracked shapes on reload since the old iframe is destroyed
+    positionShapesRef.current = {};
+
     // Create widget once library script has loaded on window
     const timer = setTimeout(() => {
       if (!window.TradingView) {
@@ -89,15 +342,39 @@ function App() {
         datafeed: datafeedService,
         library_path: '/charting_library/',
         locale: 'vi',
-        disabled_features: [
-          'use_localstorage_for_settings',
-          'header_symbol_search',
-          'header_compare',
-          'timeframes_filter'
-        ],
+        custom_formatters: {
+          dateFormatter: {
+            format: (date: Date) => {
+              const weekdays = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+              const dayName = weekdays[date.getDay()];
+              const pad = (n: number) => String(n).padStart(2, '0');
+              return `${dayName}, ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+            }
+          }
+        },
+        disabled_features: [],
         enabled_features: [
           'study_templates',
-          'drawings_featured_image-tool'
+          'drawings_featured_image-tool',
+          'header_symbol_search',
+          'header_compare',
+          'header_indicators',
+          'header_undo_redo',
+          'header_screenshot',
+          'header_settings',
+          'header_fullscreen_button',
+          'left_toolbar',
+          'show_interval_dialog_on_key_press',
+          'header_chart_type',
+          'header_resolutions',
+          'header_saveload',
+          'items_favoriting',
+          'drawing_templates',
+          'side_toolbar_in_fullscreen_mode',
+          'legend_context_menu',
+          'edit_buttons_in_legend',
+          'context_menus',
+          'scales_context_menu'
         ],
         fullscreen: false,
         autosize: true,
@@ -123,6 +400,103 @@ function App() {
 
       widget.onChartReady(() => {
         window.tvWidget = widget;
+
+        try {
+          const chart = widget.activeChart();
+          
+          // Subscribe to crosshair movement to track current hovered bar time
+          chart.crossHairMoved().subscribe(null, (params: any) => {
+            if (params && params.time) {
+              // params.time is in milliseconds, convert to seconds
+              (window as any).lastCrosshairTime = params.time / 1000;
+            }
+          });
+
+          // Subscribe to mouse click release on the chart widget
+          widget.subscribe('mouse_up', () => {
+            if ((window as any).isSelectingCutPoint && (window as any).lastCrosshairTime) {
+              const cutTime = (window as any).lastCrosshairTime;
+              
+              // Jump replay engine to clicked timestamp
+              replayEngine.seekToTime(cutTime);
+              
+              // Reset selection status
+              (window as any).isSelectingCutPoint = false;
+              
+              // Dispatch custom event to let ReplayController React UI update
+              window.dispatchEvent(new CustomEvent('cut_point_selected'));
+            }
+          });
+
+          // Subscribe to Symbol changes inside the chart
+          chart.onSymbolChanged().subscribe(null, async (symbolInfo: any) => {
+            if (symbolInfo && symbolInfo.name) {
+              const sym = symbolInfo.name.toUpperCase();
+              console.log('[Chart Callback] Symbol changed to:', sym);
+              
+              if (sym !== activeSymbol) {
+                setIsPreloading(true);
+                // Keep active candle timestamp before switching
+                const currentBarTime = replayEngine.getState().currentBar?.time;
+                
+                setActiveSymbol(sym);
+                await dbService.saveSetting('active_symbol', sym);
+                
+                // Clear shapes for the old asset
+                positionShapesRef.current = {};
+                
+                // Ensure data is loaded (passing currentBarTime to load target chunk)
+                const preload = await ensureDataLoaded(sym, activeTimeframe, currentBarTime);
+                
+                try {
+                  await replayEngine.startReplay(sym, activeTimeframe, 10, {
+                    chunkIndexes: preload.chunkIndexes,
+                    targetTime: currentBarTime
+                  });
+                } catch (_e) {
+                  console.log(`Failed to load replay for ${sym} timeframe ${activeTimeframe}.`);
+                } finally {
+                  setIsPreloading(false);
+                }
+              }
+            }
+          });
+
+          // Subscribe to Timeframe (Interval) changes inside the chart
+          chart.onIntervalChanged().subscribe(null, async (interval: string) => {
+            const tf = datafeedService.mapResolutionToTimeframe(interval);
+            console.log('[Chart Callback] Interval changed to:', interval, 'Mapped to:', tf);
+            
+            if (tf !== activeTimeframe) {
+              setIsPreloading(true);
+              // Keep active candle timestamp before switching
+              const currentBarTime = replayEngine.getState().currentBar?.time;
+              
+              setActiveTimeframe(tf);
+              await dbService.saveSetting('active_timeframe', tf);
+              
+              // Ensure data is loaded (passing currentBarTime to load target chunk)
+              const preload = await ensureDataLoaded(activeSymbol, tf, currentBarTime);
+              
+              try {
+                await replayEngine.startReplay(activeSymbol, tf, 10, {
+                  chunkIndexes: preload.chunkIndexes,
+                  targetTime: currentBarTime
+                });
+              } catch (_e) {
+                console.log(`Failed to load replay for ${activeSymbol} timeframe ${tf}.`);
+              } finally {
+                setIsPreloading(false);
+              }
+            }
+          });
+
+          // Dynamically draw position lines on load
+          syncPositionLines();
+
+        } catch (err) {
+          console.error('[TradingView Widget] Failed to subscribe to chart events:', err);
+        }
       });
     }, 400);
 
@@ -132,41 +506,31 @@ function App() {
   // Handler when data is preloaded or downloaded
   const handleDataLoaded = async () => {
     try {
-      await replayEngine.startReplay(activeSymbol, activeTimeframe, 10);
+      const preload = await ensureDataLoaded(activeSymbol, activeTimeframe);
+      await replayEngine.startReplay(activeSymbol, activeTimeframe, 10, {
+        chunkIndexes: preload.chunkIndexes
+      });
     } catch (e) {
       console.error(e);
     }
   };
 
-  // Handler when symbol selection is changed from header bar
-  const handleSymbolChange = async (symbol: string) => {
-    setActiveSymbol(symbol);
-    await dbService.saveSetting('active_symbol', symbol);
-    try {
-      await replayEngine.startReplay(symbol, activeTimeframe, 10);
-    } catch (e) {
-      console.log(`No cache found for ${symbol} yet.`);
-    }
-  };
 
-  // Handler when timeframe is changed from header bar
-  const handleTimeframeChange = async (timeframe: string) => {
-    setActiveTimeframe(timeframe);
-    await dbService.saveSetting('active_timeframe', timeframe);
-    try {
-      await replayEngine.startReplay(activeSymbol, timeframe, 10);
-    } catch (e) {
-      console.log(`No cache found for ${timeframe} yet.`);
-    }
-  };
 
   // Handler when Supabase sync triggers layout restore
   const handleSyncLoaded = async (session: BacktestSession) => {
+    setIsPreloading(true);
     setActiveSymbol(session.symbol);
     setActiveTimeframe(session.timeframe);
 
-    // Initialize replay engine at restored index
-    await replayEngine.startReplay(session.symbol, session.timeframe, session.replay_index);
+    try {
+      // Pre-load the target chunk/meta
+      await ensureDataLoaded(session.symbol, session.timeframe, null);
+      // Initialize replay engine at restored index
+      await replayEngine.startReplay(session.symbol, session.timeframe, session.replay_index);
+    } catch (e) {
+      console.error(e);
+    }
 
     // Wait a brief delay for chart to complete reloading, then apply saved drawings layout
     setTimeout(() => {
@@ -178,6 +542,7 @@ function App() {
           console.error('Error applying drawing layout:', e);
         }
       }
+      setIsPreloading(false);
     }, 1800);
   };
 
@@ -192,41 +557,30 @@ function App() {
           <div className="logo-section">
             <TrendingUp className="text-neon-cyan" size={24} />
             <span className="logo-text">
-              TV<span className="text-neon-blue">Backtester</span>
+              wuangvibe<span className="text-neon-blue">backtest</span>
             </span>
             <span className="logo-badge">PRO</span>
           </div>
         </div>
-
-        {/* Dynamic Selector Bars in Header */}
-        <div className="header-center flex-align-center">
-          <div className="selector-group">
-            <label>Asset</label>
-            <select value={activeSymbol} onChange={e => handleSymbolChange(e.target.value)}>
-              {['EURUSD', 'GBPUSD', 'AUDUSD', 'EURJPY', 'GBPJPY', 'AUDJPY', 'USDJPY', 'XAUUSD', 'XAGUSD', 'BTCUSD', 'DXY'].map(sym => (
-                <option key={sym} value={sym}>{sym}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="selector-group">
-            <label>TF</label>
-            <select value={activeTimeframe} onChange={e => handleTimeframeChange(e.target.value)}>
-              {['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1'].map(tf => (
-                <option key={tf} value={tf}>{tf}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
+ 
         <div className="header-right text-tiny text-gray flex-align-center">
           <div className="status-indicator">
             <div className="status-dot pulsing"></div>
             <span>Local DB Ready</span>
           </div>
+          {!isMobile && (
+            <button 
+              className="sidebar-toggle" 
+              onClick={() => setTradingPanelOpen(!tradingPanelOpen)}
+              title={tradingPanelOpen ? "Đóng bảng Simulated Trading" : "Mở bảng Simulated Trading"}
+              style={{ marginLeft: '12px', padding: '5px' }}
+            >
+              {tradingPanelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+            </button>
+          )}
         </div>
       </header>
-
+ 
       {/* Main Workspace Frame */}
       <main className="app-workspace">
         {/* Left Responsive Sidebar (Auth & Data) */}
@@ -234,27 +588,38 @@ function App() {
           <aside className="sidebar-aside flex-column">
             <AuthSync onSyncLoaded={handleSyncLoaded} />
             <DataManager onDataLoaded={handleDataLoaded} />
+            <PlaybookPanel activeSymbol={activeSymbol} activeTimeframe={activeTimeframe} />
           </aside>
         )}
-
+ 
         {/* Central Component (Chart View or Tabs on Mobile) */}
-        <div className="main-viewport flex-column" ref={containerRef}>
+        <div className={`main-viewport flex-column ${tradingPanelOpen ? 'panel-open' : 'panel-closed'}`} ref={containerRef}>
           {isMobile ? (
             /* Mobile Layout Tab Contents */
             <div className="mobile-tab-viewport flex-column">
-              {activeTab === 'chart' && (
-                <div className="chart-wrapper flex-column flex-grow">
-                  <div id="tv_chart_container" className="chart-container"></div>
-                </div>
-              )}
+              {/* Keep chart wrapper always in the DOM to prevent iframe destruction on tab switches */}
+              <div 
+                className={`chart-wrapper flex-column flex-grow ${activeTab === 'chart' ? 'tab-visible' : 'tab-hidden'}`}
+                style={{ position: 'relative' }}
+              >
+                {isPreloading && (
+                  <div className="chart-preloader-overlay">
+                    <div className="chart-preloader-spinner animate-pulse"></div>
+                    <span>Đồng bộ dữ liệu Cloud...</span>
+                  </div>
+                )}
+                <div id="tv_chart_container" className="chart-container"></div>
+              </div>
+              
               {activeTab === 'data' && (
                 <div className="mobile-tab-content">
                   <DataManager onDataLoaded={handleDataLoaded} />
                 </div>
               )}
               {activeTab === 'trading' && (
-                <div className="mobile-tab-content">
-                  <TradingPanel />
+                <div className="mobile-tab-content" style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%', overflowY: 'auto' }}>
+                  <OrderPanel />
+                  <PaperTradingPanel />
                 </div>
               )}
               {activeTab === 'sync' && (
@@ -262,27 +627,41 @@ function App() {
                   <AuthSync onSyncLoaded={handleSyncLoaded} />
                 </div>
               )}
+              {activeTab === 'playbook' && (
+                <div className="mobile-tab-content">
+                  <PlaybookPanel activeSymbol={activeSymbol} activeTimeframe={activeTimeframe} />
+                </div>
+              )}
             </div>
           ) : (
-            /* Desktop Layout Grid */
-            <div className="desktop-layout flex-grow">
-              <div className="chart-wrapper flex-column">
-                <div id="tv_chart_container" className="chart-container"></div>
+            /* Desktop Layout Grid (Chart left, Order panel right, Paper Trading bottom) */
+            <div className="desktop-layout flex-grow" style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', overflow: 'hidden' }}>
+              <div className="chart-and-bottom flex-column flex-grow" style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, height: '100%', overflow: 'hidden', position: 'relative' }}>
+                {isPreloading && (
+                  <div className="chart-preloader-overlay">
+                    <div className="chart-preloader-spinner animate-pulse"></div>
+                    <span>Đồng bộ dữ liệu Cloud...</span>
+                  </div>
+                )}
+                <div id="tv_chart_container" className="chart-container" style={{ flex: 1 }}></div>
+                {tradingPanelOpen && <PaperTradingPanel />}
               </div>
-              <aside className="trading-aside">
-                <TradingPanel />
-              </aside>
+              {tradingPanelOpen && (
+                <aside className="trading-aside">
+                  <OrderPanel />
+                </aside>
+              )}
             </div>
           )}
 
-          {/* Bottom Floating Play Controller */}
-          <ReplayController />
+          {/* Bottom Floating Play Controller - only visible on desktop OR on chart tab in mobile */}
+          {(!isMobile || activeTab === 'chart') && <ReplayController />}
         </div>
       </main>
 
       {/* Mobile Sticky Footer Tab Bar */}
       {isMobile && (
-        <nav className="mobile-footer-nav glass-panel">
+        <nav className="mobile-footer-nav">
           <button 
             className={`nav-item ${activeTab === 'chart' ? 'active' : ''}`}
             onClick={() => setActiveTab('chart')}
@@ -305,6 +684,14 @@ function App() {
           >
             <Database size={20} />
             <span>Data</span>
+          </button>
+
+          <button 
+            className={`nav-item ${activeTab === 'playbook' ? 'active' : ''}`}
+            onClick={() => setActiveTab('playbook')}
+          >
+            <BookOpen size={20} />
+            <span>Book</span>
           </button>
 
           <button 

@@ -11,6 +11,12 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.dukascopy-cache/
+.build-public-data/
+data/
+data_temp/
+public/data/
 
 # Editor directories and files
 .vscode/*

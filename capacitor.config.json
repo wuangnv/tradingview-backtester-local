@@ -1,6 +1,6 @@
 {
   "appId": "com.backtester.app",
-  "appName": "TVBacktester",
+  "appName": "wuangvibebacktest",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

@@ -35,7 +35,8 @@ class SupabaseService {
 
     if (this.url && this.anonKey) {
       try {
-        this.client = createClient(this.url, this.anonKey);
+        const sanitizedUrl = this.url.trim().replace(/\/+$/, "");
+        this.client = createClient(sanitizedUrl, this.anonKey);
         // Check session
         const { data } = await this.client.auth.getSession();
         if (data?.session) {
@@ -54,15 +55,16 @@ class SupabaseService {
    */
   public async initClient(url: string, anonKey: string): Promise<boolean> {
     try {
-      const client = createClient(url, anonKey);
+      const sanitizedUrl = url.trim().replace(/\/+$/, "");
+      const client = createClient(sanitizedUrl, anonKey);
       // Validate with a simple auth check
       await client.auth.getSession();
       
       this.client = client;
-      this.url = url;
+      this.url = sanitizedUrl;
       this.anonKey = anonKey;
       
-      await dbService.saveSetting('supabase_url', url);
+      await dbService.saveSetting('supabase_url', sanitizedUrl);
       await dbService.saveSetting('supabase_anon_key', anonKey);
       return true;
     } catch (err) {

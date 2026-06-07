@@ -1,32 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { dbService } from '../services/database';
 import type { DatabaseStatus } from '../services/database';
-import { downloaderService } from '../services/downloader';
-import type { DownloadProgress } from '../services/downloader';
-import { Database, Download, FileJson, AlertTriangle, RefreshCw, Trash2 } from 'lucide-react';
+import { Database, AlertTriangle, RefreshCw, Trash2, ShieldCheck } from 'lucide-react';
 
 interface DataManagerProps {
   onDataLoaded: () => void;
 }
 
-const SUPPORTED_SYMBOLS = [
-  'EURUSD', 'GBPUSD', 'AUDUSD', 'EURJPY', 'GBPJPY', 'AUDJPY', 'USDJPY',
-  'XAUUSD', 'XAGUSD', 'BTCUSD', 'DXY'
-];
-
-const SUPPORTED_TIMEFRAMES = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1'];
-
 export const DataManager: React.FC<DataManagerProps> = ({ onDataLoaded }) => {
-  const [selectedSymbol, setSelectedSymbol] = useState('EURUSD');
-  const [selectedTimeframe, setSelectedTimeframe] = useState('H1');
   const [dbStatuses, setDbStatuses] = useState<DatabaseStatus[]>([]);
-  
-  const [progress, setProgress] = useState<DownloadProgress>({
-    status: 'idle',
-    progress: 0,
-    message: ''
-  });
-
   const [isLoadingStatus, setIsLoadingStatus] = useState(false);
 
   const refreshStatus = async () => {
@@ -45,43 +27,8 @@ export const DataManager: React.FC<DataManagerProps> = ({ onDataLoaded }) => {
     refreshStatus();
   }, []);
 
-  const handleLocalPreload = async () => {
-    try {
-      await downloaderService.preloadLocalData(selectedSymbol, selectedTimeframe, setProgress);
-      await refreshStatus();
-      onDataLoaded();
-    } catch (e: any) {
-      console.error(e);
-    }
-  };
-
-  const handleOnlineDownload = async () => {
-    try {
-      const sym = selectedSymbol.toUpperCase();
-      if (sym === 'BTCUSD') {
-        await downloaderService.downloadBinance(selectedSymbol, selectedTimeframe, setProgress);
-      } else {
-        await downloaderService.downloadYahoo(selectedSymbol, selectedTimeframe, setProgress);
-      }
-      await refreshStatus();
-      onDataLoaded();
-    } catch (e: any) {
-      console.error(e);
-    }
-  };
-
-  const handleCalculateDXY = async () => {
-    try {
-      await downloaderService.calculateDXY(selectedTimeframe, setProgress);
-      await refreshStatus();
-      onDataLoaded();
-    } catch (e: any) {
-      console.error(e);
-    }
-  };
-
   const handleClearData = async (symbol: string, timeframe: string) => {
-    if (confirm(`Are you sure you want to delete local cache for ${symbol} (${timeframe})?`)) {
+    if (confirm(`Bạn có chắc chắn muốn xóa bộ nhớ đệm cho ${symbol} (${timeframe})?`)) {
       await dbService.clearCandles(symbol, timeframe);
       await refreshStatus();
       onDataLoaded();
@@ -98,90 +45,28 @@ export const DataManager: React.FC<DataManagerProps> = ({ onDataLoaded }) => {
     <div className="glass-panel data-manager-container">
       <div className="panel-header">
         <Database className="icon text-neon-blue" />
-        <h2>Local Data Manager</h2>
+        <h2>Dữ liệu Cục bộ</h2>
       </div>
 
-      <p className="panel-description">
-        Backtest runs 100% on high-speed offline cached candles. Download/preload your symbols below.
-      </p>
-
-      {/* Control Selector Form */}
-      <div className="data-form">
-        <div className="form-group">
-          <label>Instrument</label>
-          <select value={selectedSymbol} onChange={e => setSelectedSymbol(e.target.value)}>
-            {SUPPORTED_SYMBOLS.map(sym => (
-              <option key={sym} value={sym}>{sym}</option>
-            ))}
-          </select>
+      {/* Dynamic Status Card */}
+      <div className="lazy-status-card glass-panel-inner margin-b-12">
+        <div className="flex-align-center text-neon-cyan font-bold margin-b-6">
+          <ShieldCheck size={16} className="margin-r-6" />
+          <span>Tải lười Tự động (Lazy Loading)</span>
         </div>
-
-        <div className="form-group">
-          <label>Timeframe</label>
-          <select value={selectedTimeframe} onChange={e => setSelectedTimeframe(e.target.value)}>
-            {SUPPORTED_TIMEFRAMES.map(tf => (
-              <option key={tf} value={tf}>{tf}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="button-grid">
-          <button 
-            className="btn btn-secondary flex-center" 
-            onClick={handleLocalPreload}
-            disabled={progress.status === 'downloading' || progress.status === 'processing'}
-            title="Import matching JSON file from public/data/ folder instantly"
-          >
-            <FileJson size={16} className="margin-r-6" />
-            <span>Preload Local File</span>
-          </button>
-
-          <button 
-            className="btn btn-primary flex-center"
-            onClick={handleOnlineDownload}
-            disabled={progress.status === 'downloading' || progress.status === 'processing'}
-            title="Fetch recent candles from Binance or Yahoo Finance API"
-          >
-            <Download size={16} className="margin-r-6" />
-            <span>Download Online</span>
-          </button>
-        </div>
-
-        {selectedSymbol === 'DXY' && (
-          <button
-            className="btn btn-accent flex-center width-full margin-t-10"
-            onClick={handleCalculateDXY}
-            disabled={progress.status === 'downloading' || progress.status === 'processing'}
-            title="Calculate DXY mathematically from EURUSD, GBPUSD, and USDJPY caches"
-          >
-            <RefreshCw size={16} className="margin-r-6" />
-            <span>Compute DXY from Major Pairs</span>
-          </button>
-        )}
+        <p className="panel-description" style={{ fontSize: '11px', margin: 0 }}>
+          Dữ liệu nến chất lượng cao từ Dukascopy sẽ được tự động tải ngầm theo phân khối (Chunks) khi bạn mở biểu đồ hoặc cuộn thời gian. 100% tự động, không cần thao tác tải thủ công.
+        </p>
       </div>
-
-      {/* Download Progress Neon Bar */}
-      {progress.status !== 'idle' && (
-        <div className={`progress-container progress-${progress.status}`}>
-          <div className="progress-details">
-            <span className="progress-message">{progress.message}</span>
-            <span className="progress-pct">{progress.progress}%</span>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${progress.progress}%` }}></div>
-          </div>
-        </div>
-      )}
 
       {/* Database Cache Grid */}
       <div className="cache-list-container">
         <div className="flex-between margin-b-10">
-          <h3>Local Storage Status</h3>
+          <h3>Bộ nhớ tạm (IndexedDB)</h3>
           <button 
             className={`btn-icon ${isLoadingStatus ? 'rotating' : ''}`}
             onClick={refreshStatus}
-            title="Refresh database"
+            title="Làm mới cơ sở dữ liệu"
           >
             <RefreshCw size={14} />
           </button>
@@ -190,7 +75,7 @@ export const DataManager: React.FC<DataManagerProps> = ({ onDataLoaded }) => {
         {dbStatuses.length === 0 ? (
           <div className="empty-cache">
             <AlertTriangle className="text-yellow" size={18} />
-            <span>No data cached in IndexedDB. Use Preload or Download.</span>
+            <span>Bộ nhớ đệm hiện đang trống. Hãy chọn một cặp tiền và khung thời gian ở thanh Tiêu đề để bắt đầu.</span>
           </div>
         ) : (
           <div className="cache-table-wrapper">
@@ -199,8 +84,8 @@ export const DataManager: React.FC<DataManagerProps> = ({ onDataLoaded }) => {
                 <tr>
                   <th>Symbol</th>
                   <th>TF</th>
-                  <th>Bars</th>
-                  <th>Coverage</th>
+                  <th>Nến nạp</th>
+                  <th>Phạm vi</th>
                   <th></th>
                 </tr>
               </thead>
@@ -217,7 +102,7 @@ export const DataManager: React.FC<DataManagerProps> = ({ onDataLoaded }) => {
                       <button 
                         className="btn-delete"
                         onClick={() => handleClearData(stat.symbol, stat.timeframe)}
-                        title="Delete cache"
+                        title="Xóa bộ nhớ đệm"
                       >
                         <Trash2 size={12} />
                       </button>
