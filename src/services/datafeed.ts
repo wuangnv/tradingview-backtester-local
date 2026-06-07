@@ -160,6 +160,25 @@ class TVDatafeed {
     return false;
   }
 
+  private getReplayWindowBars(symbol: string, timeframe: string, countBack?: number): Bar[] | null {
+    if (
+      !this.isReplayMode ||
+      symbol.toUpperCase() !== this.replaySymbol.toUpperCase() ||
+      timeframe.toUpperCase() !== this.replayTimeframe.toUpperCase() ||
+      !this.replayFullData ||
+      this.replayFullData.length === 0
+    ) {
+      return null;
+    }
+
+    const endIndex = Math.max(0, Math.min(this.replayCurrentIndex, this.replayFullData.length - 1));
+    const requestedCount = countBack ? Math.ceil(countBack * EXTRA_COUNTBACK_FACTOR) : 250;
+    const warmupCount = Math.max(80, requestedCount);
+    const startIndex = Math.max(0, endIndex - warmupCount + 1);
+
+    return this.replayFullData.slice(startIndex, endIndex + 1);
+  }
+
   /**
    * Filter bars based on Replay mode and current playback cursor index
    */
@@ -433,6 +452,16 @@ class TVDatafeed {
     try {
       const countBack = Number(periodParams.countBack) || undefined;
       const countLimit = countBack ? Math.ceil(countBack * EXTRA_COUNTBACK_FACTOR) : undefined;
+
+      const replayWindowBars = this.getReplayWindowBars(sym, timeframe, countBack);
+      if (replayWindowBars && replayWindowBars.length > 0) {
+        const tvBars = this.toTradingViewBars(replayWindowBars);
+        this.historyCache.set(this._historyKey(sym, timeframe), replayWindowBars);
+        console.log(`[Datafeed] getBars returning ${tvBars.length} replay-window candles for ${sym} (${timeframe})`);
+        onHistoryCallback(tvBars, { noData: false });
+        return;
+      }
+
       const meta = await downloaderService.loadMetadata(sym, timeframe);
       const replayAnchor = this.isReplayMode && sym.toUpperCase() === this.replaySymbol.toUpperCase()
         ? this.replayFullData[this.replayCurrentIndex]?.time

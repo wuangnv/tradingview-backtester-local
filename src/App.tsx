@@ -42,9 +42,33 @@ function App() {
   const [isPreloading, setIsPreloading] = useState(true);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const activeSymbolRef = useRef(activeSymbol);
+  const activeTimeframeRef = useRef(activeTimeframe);
+  const preloadTokenRef = useRef(0);
   
   // Track shapes drawn on the chart: positionId -> { entry?: shapeId, sl?: shapeId, tp?: shapeId }
   const positionShapesRef = useRef<Record<string, { entry?: any; sl?: any; tp?: any }>>({});
+
+  useEffect(() => {
+    activeSymbolRef.current = activeSymbol;
+  }, [activeSymbol]);
+
+  useEffect(() => {
+    activeTimeframeRef.current = activeTimeframe;
+  }, [activeTimeframe]);
+
+  const beginPreload = () => {
+    const token = preloadTokenRef.current + 1;
+    preloadTokenRef.current = token;
+    setIsPreloading(true);
+    return token;
+  };
+
+  const endPreload = (token: number) => {
+    if (preloadTokenRef.current === token) {
+      setIsPreloading(false);
+    }
+  };
 
   // Synchronize trading positions with TradingView chart drawings
   const syncPositionLines = () => {
@@ -272,7 +296,7 @@ function App() {
   // Initialize defaults
   useEffect(() => {
     const initDefaults = async () => {
-      setIsPreloading(true);
+      const preloadToken = beginPreload();
       const sym = await dbService.getSetting('active_symbol', 'EURUSD');
       const tf = await dbService.getSetting('active_timeframe', 'H1');
       const idx = await dbService.getSetting('active_replay_index', 10);
@@ -291,7 +315,7 @@ function App() {
       } catch (e) {
         console.log('Failed to initialize Replay engine on default load:', e);
       } finally {
-        setIsPreloading(false);
+        endPreload(preloadToken);
       }
     };
     initDefaults();
@@ -434,10 +458,11 @@ function App() {
               const sym = symbolInfo.name.toUpperCase();
               console.log('[Chart Callback] Symbol changed to:', sym);
               
-              if (sym !== activeSymbol) {
-                setIsPreloading(true);
+              if (sym !== activeSymbolRef.current) {
+                const preloadToken = beginPreload();
                 // Keep active candle timestamp before switching
                 const currentBarTime = replayEngine.getState().currentBar?.time;
+                const currentTimeframe = activeTimeframeRef.current;
                 
                 setActiveSymbol(sym);
                 await dbService.saveSetting('active_symbol', sym);
@@ -446,17 +471,17 @@ function App() {
                 positionShapesRef.current = {};
                 
                 // Ensure data is loaded (passing currentBarTime to load target chunk)
-                const preload = await ensureDataLoaded(sym, activeTimeframe, currentBarTime);
+                const preload = await ensureDataLoaded(sym, currentTimeframe, currentBarTime);
                 
                 try {
-                  await replayEngine.startReplay(sym, activeTimeframe, 10, {
+                  await replayEngine.startReplay(sym, currentTimeframe, 10, {
                     chunkIndexes: preload.chunkIndexes,
                     targetTime: currentBarTime
                   });
                 } catch (_e) {
-                  console.log(`Failed to load replay for ${sym} timeframe ${activeTimeframe}.`);
+                  console.log(`Failed to load replay for ${sym} timeframe ${currentTimeframe}.`);
                 } finally {
-                  setIsPreloading(false);
+                  endPreload(preloadToken);
                 }
               }
             }
@@ -467,26 +492,27 @@ function App() {
             const tf = datafeedService.mapResolutionToTimeframe(interval);
             console.log('[Chart Callback] Interval changed to:', interval, 'Mapped to:', tf);
             
-            if (tf !== activeTimeframe) {
-              setIsPreloading(true);
+            if (tf !== activeTimeframeRef.current) {
+              const preloadToken = beginPreload();
               // Keep active candle timestamp before switching
               const currentBarTime = replayEngine.getState().currentBar?.time;
+              const currentSymbol = activeSymbolRef.current;
               
               setActiveTimeframe(tf);
               await dbService.saveSetting('active_timeframe', tf);
               
               // Ensure data is loaded (passing currentBarTime to load target chunk)
-              const preload = await ensureDataLoaded(activeSymbol, tf, currentBarTime);
+              const preload = await ensureDataLoaded(currentSymbol, tf, currentBarTime);
               
               try {
-                await replayEngine.startReplay(activeSymbol, tf, 10, {
+                await replayEngine.startReplay(currentSymbol, tf, 10, {
                   chunkIndexes: preload.chunkIndexes,
                   targetTime: currentBarTime
                 });
               } catch (_e) {
-                console.log(`Failed to load replay for ${activeSymbol} timeframe ${tf}.`);
+                console.log(`Failed to load replay for ${currentSymbol} timeframe ${tf}.`);
               } finally {
-                setIsPreloading(false);
+                endPreload(preloadToken);
               }
             }
           });
