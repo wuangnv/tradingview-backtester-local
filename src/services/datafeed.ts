@@ -160,7 +160,14 @@ class TVDatafeed {
     return false;
   }
 
-  private getReplayWindowBars(symbol: string, timeframe: string, countBack?: number): Bar[] | null {
+  private getReplayWindowBars(
+    symbol: string,
+    timeframe: string,
+    from: number,
+    to: number,
+    countBack?: number,
+    firstDataRequest?: boolean
+  ): { bars: Bar[]; noData: boolean } | null {
     if (
       !this.isReplayMode ||
       symbol.toUpperCase() !== this.replaySymbol.toUpperCase() ||
@@ -172,11 +179,25 @@ class TVDatafeed {
     }
 
     const endIndex = Math.max(0, Math.min(this.replayCurrentIndex, this.replayFullData.length - 1));
-    const requestedCount = countBack ? Math.ceil(countBack * EXTRA_COUNTBACK_FACTOR) : 250;
-    const warmupCount = Math.max(80, requestedCount);
-    const startIndex = Math.max(0, endIndex - warmupCount + 1);
+    const firstBarTime = this.replayFullData[0]?.time || 0;
 
-    return this.replayFullData.slice(startIndex, endIndex + 1);
+    // Stop TradingView pagination loop when asking for data before the start of our dataset
+    if (to < firstBarTime) {
+      return { bars: [], noData: true };
+    }
+
+    const allowedBars = this.replayFullData.slice(0, endIndex + 1);
+
+    if (firstDataRequest) {
+      const requestedCount = countBack ? Math.ceil(countBack * EXTRA_COUNTBACK_FACTOR) : 250;
+      const warmupCount = Math.max(80, requestedCount);
+      const startIndex = Math.max(0, endIndex - warmupCount + 1);
+      const bars = allowedBars.slice(startIndex);
+      return { bars, noData: bars.length === 0 };
+    } else {
+      const ranged = allowedBars.filter(bar => bar.time >= from && bar.time <= to);
+      return { bars: ranged, noData: ranged.length === 0 };
+    }
   }
 
   /**
@@ -453,12 +474,14 @@ class TVDatafeed {
       const countBack = Number(periodParams.countBack) || undefined;
       const countLimit = countBack ? Math.ceil(countBack * EXTRA_COUNTBACK_FACTOR) : undefined;
 
-      const replayWindowBars = this.getReplayWindowBars(sym, timeframe, countBack);
-      if (replayWindowBars && replayWindowBars.length > 0) {
-        const tvBars = this.toTradingViewBars(replayWindowBars);
-        this.historyCache.set(this._historyKey(sym, timeframe), replayWindowBars);
-        console.log(`[Datafeed] getBars returning ${tvBars.length} replay-window candles for ${sym} (${timeframe})`);
-        onHistoryCallback(tvBars, { noData: false });
+      const replayResult = this.getReplayWindowBars(sym, timeframe, from, to, countBack, firstDataRequest);
+      if (replayResult) {
+        const tvBars = this.toTradingViewBars(replayResult.bars);
+        if (replayResult.bars.length > 0) {
+          this.historyCache.set(this._historyKey(sym, timeframe), replayResult.bars);
+        }
+        console.log(`[Datafeed] getBars returning ${tvBars.length} replay-window candles (noData: ${replayResult.noData}) for ${sym} (${timeframe})`);
+        onHistoryCallback(tvBars, { noData: replayResult.noData });
         return;
       }
 

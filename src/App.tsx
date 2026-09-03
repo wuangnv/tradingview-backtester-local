@@ -14,7 +14,7 @@ import { AuthSync } from './components/AuthSync';
 import { PlaybookPanel } from './components/PlaybookPanel';
 import { 
   TrendingUp, BarChart2, Database, Cloud, 
-  Menu, X, PanelRightOpen, PanelRightClose, BookOpen
+  PanelRightOpen, PanelRightClose, BookOpen, Download, Play, Power
 } from 'lucide-react';
 import './App.css';
 
@@ -35,9 +35,9 @@ function App() {
   const [activeSymbol, setActiveSymbol] = useState('EURUSD');
   const [activeTimeframe, setActiveTimeframe] = useState('H1');
   const [activeTab, setActiveTab] = useState<'chart' | 'data' | 'trading' | 'playbook' | 'sync'>('chart');
+  const [toolPanel, setToolPanel] = useState<'data' | 'playbook' | 'sync' | null>(null);
   
   const [isMobile, setIsMobile] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [tradingPanelOpen, setTradingPanelOpen] = useState(true);
   const [isPreloading, setIsPreloading] = useState(true);
 
@@ -195,11 +195,6 @@ function App() {
     const handleResize = () => {
       const mobile = window.innerWidth <= 1024;
       setIsMobile(mobile);
-      if (mobile) {
-        setSidebarOpen(false);
-      } else {
-        setSidebarOpen(true);
-      }
     };
 
     window.addEventListener('resize', handleResize);
@@ -287,9 +282,42 @@ function App() {
     (window as any).syncSymbolState = (sym: string) => {
       setActiveSymbol(sym);
     };
+    (window as any).loadPlaybookChartState = async (symbol: string, timeframe: string, candleTime: number | null, chartLayout: any) => {
+      const preloadToken = beginPreload();
+      setActiveSymbol(symbol);
+      setActiveTimeframe(timeframe);
+
+      await dbService.saveSetting('active_symbol', symbol);
+      await dbService.saveSetting('active_timeframe', timeframe);
+
+      const preload = await ensureDataLoaded(symbol, timeframe, candleTime);
+
+      try {
+        await replayEngine.startReplay(symbol, timeframe, 10, {
+          chunkIndexes: preload.chunkIndexes,
+          targetTime: candleTime
+        });
+
+        if (chartLayout && window.tvWidget) {
+          setTimeout(() => {
+            try {
+              window.tvWidget.load(chartLayout);
+            } catch (e) {
+              console.log('Failed to apply chart layout:', e);
+            }
+          }, 1200);
+        }
+      } catch (e) {
+        console.warn('Failed to load playbook chart state:', e);
+      } finally {
+        endPreload(preloadToken);
+      }
+    };
+
     return () => {
       delete (window as any).syncTimeframeState;
       delete (window as any).syncSymbolState;
+      delete (window as any).loadPlaybookChartState;
     };
   }, []);
 
@@ -574,52 +602,58 @@ function App() {
 
   return (
     <div className={`app-container ${isMobile ? 'mobile-mode' : 'desktop-mode'}`}>
-      {/* Premium Neon Header */}
-      <header className="app-header glass-panel">
-        <div className="header-left flex-align-center">
-          <button className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
-            {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
-          <div className="logo-section">
-            <TrendingUp className="text-neon-cyan" size={24} />
-            <span className="logo-text">
-              wuangvibe<span className="text-neon-blue">backtest</span>
-            </span>
-            <span className="logo-badge">PRO</span>
+      <header className="top-toolbar">
+        <div className="toolbar-group brand-group">
+          <div className="brand-container">
+            <TrendingUp className="brand-mark" size={18} />
+            <span className="brand-name">WuangVibeTrading</span>
           </div>
         </div>
- 
-        <div className="header-right text-tiny text-gray flex-align-center">
+
+        <div className="toolbar-separator-v" />
+
+        <div className="toolbar-group market-group">
+          <button className="symbol-chip" onClick={() => window.tvWidget?.activeChart()?.executeActionById?.('symbolSearch')}>
+            {activeSymbol}
+          </button>
+          <span className="timeframe-chip">{activeTimeframe}</span>
+        </div>
+
+        <div className="toolbar-separator-v" />
+
+        <div className="toolbar-group actions-group">
+          <button className="toolbar-btn" onClick={() => replayEngine.startReplay(activeSymbol, activeTimeframe).catch(console.error)}>
+            <Play size={13} /> Replay
+          </button>
+          <button className={`toolbar-btn ${toolPanel === 'data' ? 'active' : ''}`} onClick={() => setToolPanel(toolPanel === 'data' ? null : 'data')}>
+            <Download size={13} /> History
+          </button>
+          <button className={`toolbar-btn ${tradingPanelOpen ? 'active' : ''}`} onClick={() => setTradingPanelOpen(!tradingPanelOpen)}>
+            {tradingPanelOpen ? <PanelRightClose size={13} /> : <PanelRightOpen size={13} />} Order Panel
+          </button>
+          <button className={`toolbar-btn ${toolPanel === 'playbook' ? 'active' : ''}`} onClick={() => setToolPanel(toolPanel === 'playbook' ? null : 'playbook')}>
+            <BookOpen size={13} /> Playbook
+          </button>
+        </div>
+
+        <div className="toolbar-group right-aligned">
+          <button className={`toolbar-btn ${toolPanel === 'sync' ? 'active' : ''}`} onClick={() => setToolPanel(toolPanel === 'sync' ? null : 'sync')}>
+            <Cloud size={13} /> Sync
+          </button>
           <div className="status-indicator">
-            <div className="status-dot pulsing"></div>
-            <span>Local DB Ready</span>
+            <span className="status-dot connected"></span>
+            <span className="status-text">LOCAL</span>
           </div>
-          {!isMobile && (
-            <button 
-              className="sidebar-toggle" 
-              onClick={() => setTradingPanelOpen(!tradingPanelOpen)}
-              title={tradingPanelOpen ? "Đóng bảng Simulated Trading" : "Mở bảng Simulated Trading"}
-              style={{ marginLeft: '12px', padding: '5px' }}
-            >
-              {tradingPanelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
-            </button>
-          )}
+          <button className="toolbar-btn quit-btn" title="Local app">
+            <Power size={14} />
+          </button>
         </div>
       </header>
- 
+
       {/* Main Workspace Frame */}
-      <main className="app-workspace">
-        {/* Left Responsive Sidebar (Auth & Data) */}
-        {sidebarOpen && !isMobile && (
-          <aside className="sidebar-aside flex-column">
-            <AuthSync onSyncLoaded={handleSyncLoaded} />
-            <DataManager onDataLoaded={handleDataLoaded} />
-            <PlaybookPanel activeSymbol={activeSymbol} activeTimeframe={activeTimeframe} />
-          </aside>
-        )}
- 
+      <main className="main-layout">
         {/* Central Component (Chart View or Tabs on Mobile) */}
-        <div className={`main-viewport flex-column ${tradingPanelOpen ? 'panel-open' : 'panel-closed'}`} ref={containerRef}>
+        <div className={`main-viewport flex-column ${tradingPanelOpen && activeTab === 'chart' ? 'panel-open' : 'panel-closed'}`} ref={containerRef}>
           {isMobile ? (
             /* Mobile Layout Tab Contents */
             <div className="mobile-tab-viewport flex-column">
@@ -660,30 +694,63 @@ function App() {
               )}
             </div>
           ) : (
-            /* Desktop Layout Grid (Chart left, Order panel right, Paper Trading bottom) */
-            <div className="desktop-layout flex-grow" style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', overflow: 'hidden' }}>
-              <div className="chart-and-bottom flex-column flex-grow" style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, height: '100%', overflow: 'hidden', position: 'relative' }}>
-                {isPreloading && (
-                  <div className="chart-preloader-overlay">
-                    <div className="chart-preloader-spinner animate-pulse"></div>
-                    <span>Đồng bộ dữ liệu Cloud...</span>
-                  </div>
-                )}
-                <div id="tv_chart_container" className="chart-container" style={{ flex: 1 }}></div>
-                {tradingPanelOpen && <PaperTradingPanel />}
+            /* Desktop Layout Grid */
+            <>
+              {/* Playbook Workspace */}
+              <div 
+                className={`playbook-full-workspace flex-column flex-grow ${activeTab === 'playbook' ? 'tab-visible' : 'tab-hidden'}`} 
+                style={{ padding: '24px', boxSizing: 'border-box', height: '100%', overflow: 'hidden' }}
+              >
+                <PlaybookPanel activeSymbol={activeSymbol} activeTimeframe={activeTimeframe} />
               </div>
-              {tradingPanelOpen && (
-                <aside className="trading-aside">
-                  <OrderPanel />
-                </aside>
-              )}
-            </div>
+
+              {/* Chart & Trading Workspace */}
+              <div 
+                className={`desktop-layout flex-grow ${activeTab === 'chart' ? 'tab-visible' : 'tab-hidden'}`} 
+                style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', overflow: 'hidden' }}
+              >
+                <div className="chart-and-bottom flex-column flex-grow" style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, height: '100%', overflow: 'hidden', position: 'relative' }}>
+                  {isPreloading && (
+                    <div className="chart-preloader-overlay">
+                      <div className="chart-preloader-spinner animate-pulse"></div>
+                      <span>Đồng bộ dữ liệu Cloud...</span>
+                    </div>
+                  )}
+                  <div id="tv_chart_container" className="chart-container" style={{ flex: 1 }}></div>
+                  {tradingPanelOpen && <PaperTradingPanel />}
+                </div>
+                {tradingPanelOpen && (
+                  <aside className="trading-aside">
+                    <OrderPanel />
+                  </aside>
+                )}
+              </div>
+            </>
           )}
 
           {/* Bottom Floating Play Controller - only visible on desktop OR on chart tab in mobile */}
           {(!isMobile || activeTab === 'chart') && <ReplayController />}
         </div>
       </main>
+
+      {!isMobile && toolPanel && (
+        <aside className="tool-drawer">
+          <div className="tool-drawer-header">
+            <div>
+              <span className="drawer-kicker">Trading Workspace</span>
+              <h2>{toolPanel === 'data' ? 'History Data' : toolPanel === 'playbook' ? 'Playbook Notes' : 'Cloud Sync'}</h2>
+            </div>
+            <button className="panel-close-btn" onClick={() => setToolPanel(null)} title="Close">×</button>
+          </div>
+          <div className="tool-drawer-body">
+            {toolPanel === 'data' && <DataManager onDataLoaded={handleDataLoaded} />}
+            {toolPanel === 'playbook' && <PlaybookPanel activeSymbol={activeSymbol} activeTimeframe={activeTimeframe} />}
+            {toolPanel === 'sync' && <AuthSync onSyncLoaded={handleSyncLoaded} />}
+          </div>
+        </aside>
+      )}
+ 
+
 
       {/* Mobile Sticky Footer Tab Bar */}
       {isMobile && (

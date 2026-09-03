@@ -254,16 +254,145 @@ body {
 }
 
 .sidebar-aside {
-  width: 300px;
-  min-width: 300px;
+  width: 240px;
+  min-width: 240px;
   border-right: 1px solid var(--border);
-  background: #000000;
-  padding: 16px;
+  background: #111115; /* Sleek, dark Notion sidebar background */
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   overflow-y: auto;
   box-sizing: border-box;
+}
+
+/* Notion-style Navigation Sidebar */
+.notion-sidebar-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.notion-avatar {
+  width: 20px;
+  height: 20px;
+  background: var(--neon-cyan);
+  color: #000;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 850;
+  flex-shrink: 0;
+}
+
+.notion-username {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--neon-white);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notion-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.nav-link-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: var(--transition);
+  width: 100%;
+}
+
+.nav-link-btn:hover {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--neon-white);
+}
+
+.nav-link-btn.active {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--neon-white);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.notion-sidebar-bottom {
+  margin-top: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 12px;
+}
+
+.notion-sidebar-details {
+  width: 100%;
+}
+
+.notion-details-summary {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 6px 4px;
+  border-radius: 4px;
+  transition: var(--transition);
+  outline: none;
+  list-style: none; /* Hide default arrow */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notion-details-summary::-webkit-details-marker {
+  display: none; /* Hide default arrow Chrome/Safari */
+}
+
+.notion-details-summary::after {
+  content: '▾';
+  opacity: 0.7;
+}
+
+.notion-sidebar-details[open] .notion-details-summary::after {
+  content: '▴';
+}
+
+.notion-details-summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--neon-white);
+}
+
+.notion-details-content {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.notion-details-content::-webkit-scrollbar {
+  width: 3px;
+}
+.notion-details-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
 }
 
 .main-viewport {
@@ -1543,18 +1672,20 @@ body {
 }
 
 /* Playbook */
+/* Playbook */
 .playbook-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 440px;
-  padding: 12px !important;
-  border-radius: 8px !important;
+  gap: 12px;
+  min-height: 480px;
+  padding: 16px !important;
+  border-radius: 12px !important;
 }
 
 .playbook-header {
   justify-content: space-between;
   margin-bottom: 0;
+  border-bottom: none !important;
 }
 
 .playbook-save-state {
@@ -1566,43 +1697,46 @@ body {
   font-weight: 700;
 }
 
-.playbook-save-state.saved {
-  color: var(--neon-green);
-}
-
 .playbook-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+  background: rgba(0, 0, 0, 0.2);
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 .playbook-tab-btn {
-  height: 32px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.03);
+  height: 28px;
+  border: none;
+  background: transparent;
   color: var(--text-muted);
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   transition: var(--transition);
 }
 
-.playbook-tab-btn:hover,
+.playbook-tab-btn:hover {
+  color: var(--neon-white);
+}
+
 .playbook-tab-btn.active {
   color: var(--neon-white);
-  background: rgba(0, 113, 227, 0.14);
-  border-color: rgba(0, 113, 227, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
 }
 
 .playbook-journal-layout {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-height: 0;
   flex: 1;
 }
@@ -1623,10 +1757,10 @@ body {
 
 .playbook-context-pill {
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.02);
   color: var(--text-muted);
   border-radius: 6px;
-  padding: 4px 7px;
+  padding: 4px 8px;
   font-size: 10px;
   font-family: var(--font-mono);
   white-space: nowrap;
@@ -1636,30 +1770,44 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 154px;
+  max-height: 160px;
   overflow-y: auto;
-  padding-right: 2px;
+  padding-right: 4px;
+}
+
+/* Custom scrollbar for playbook-note-list */
+.playbook-note-list::-webkit-scrollbar {
+  width: 4px;
+}
+.playbook-note-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
 }
 
 .playbook-note-item {
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.01);
   color: var(--text-normal);
-  border-radius: 6px;
-  padding: 8px;
+  border-radius: 8px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 4px;
   cursor: pointer;
   text-align: left;
   transition: var(--transition);
+  width: 100%;
 }
 
 .playbook-note-item:hover,
 .playbook-note-item.active {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.playbook-note-item.active {
+  box-shadow: inset 0 0 0 1px rgba(0, 188, 212, 0.3);
 }
 
 .note-title {
@@ -1667,8 +1815,8 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--neon-white);
 }
 
@@ -1680,8 +1828,9 @@ body {
 .playbook-editor {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   min-height: 0;
+  margin-top: 4px;
 }
 
 .playbook-editor-top {
@@ -1690,67 +1839,105 @@ body {
   gap: 8px;
 }
 
-.playbook-title-input,
-.playbook-field-grid input,
-.playbook-field-grid select,
-.setup-checklist input,
-.playbook-body-input {
+.playbook-title-input {
   width: 100%;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 6px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
   color: var(--neon-white);
   outline: none;
   font-family: var(--font-sans);
   transition: var(--transition);
-}
-
-.playbook-title-input:focus,
-.playbook-field-grid input:focus,
-.playbook-field-grid select:focus,
-.setup-checklist input:focus,
-.playbook-body-input:focus {
-  border-color: rgba(0, 113, 227, 0.65);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.playbook-title-input {
-  height: 34px;
-  padding: 0 10px;
-  font-size: 12px;
+  height: 36px;
+  padding: 0;
+  font-size: 15px;
   font-weight: 800;
 }
 
-.playbook-field-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.playbook-title-input:focus {
+  border-color: var(--neon-cyan);
 }
 
-.playbook-field-grid label {
+/* Notion-style Properties Grid */
+.notion-properties-container {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-.playbook-field-grid label span {
-  color: var(--text-muted);
-  font-size: 9px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.playbook-field-grid input,
-.playbook-field-grid select {
-  height: 30px;
-  padding: 0 8px;
+.notion-property-row {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
   font-size: 11px;
 }
 
-.playbook-field-grid select option {
-  background: #161617;
+.property-label {
+  width: 100px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.property-value {
+  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.property-input,
+.property-select {
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 11px;
+  height: 22px;
+  padding: 0 6px;
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.property-input:hover,
+.property-select:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.property-input:focus,
+.property-select:focus {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.property-select option {
+  background: #16171d;
+  color: #fff;
+}
+
+.btn-icon-sync {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: var(--transition);
+}
+
+.btn-icon-sync:hover {
+  color: var(--neon-cyan);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .playbook-candle-line {
@@ -1758,15 +1945,52 @@ body {
   align-items: center;
   gap: 6px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .playbook-body-input {
-  min-height: 150px;
+  min-height: 140px;
   resize: vertical;
-  padding: 10px;
-  line-height: 145%;
+  padding: 12px;
+  line-height: 150%;
   font-size: 11px;
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  color: #fff;
+  outline: none;
+}
+
+.playbook-body-input:focus {
+  border-color: var(--neon-cyan);
+}
+
+/* Notion-style Callout */
+.notion-callout {
+  background: rgba(0, 188, 212, 0.05);
+  border: 1px solid rgba(0, 188, 212, 0.15);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  align-items: flex-start;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 140%;
+}
+
+.setup-rules-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.section-title {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
 }
 
 .setup-checklist {
@@ -1775,41 +1999,63 @@ body {
   gap: 6px;
 }
 
-.setup-checklist label {
+.checklist-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: var(--neon-green);
+  background: rgba(255, 255, 255, 0.01);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding: 4px 8px;
 }
 
-.setup-checklist input {
-  height: 30px;
-  padding: 0 8px;
-  color: var(--text-normal);
+.checklist-input {
+  background: transparent;
+  border: none;
+  color: #fff;
   font-size: 11px;
+  outline: none;
+  flex-grow: 1;
+  padding: 0 4px;
+}
+
+.btn-remove-rule {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.btn-remove-rule:hover {
+  color: var(--neon-red);
+  background: rgba(255, 69, 58, 0.05);
 }
 
 .setup-notes {
-  min-height: 120px;
+  min-height: 100px;
 }
 
 .playbook-scorecard {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .score-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .score-grid div {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
-  padding: 10px;
+  background: rgba(255, 255, 255, 0.01);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1824,15 +2070,15 @@ body {
 
 .score-grid strong {
   color: var(--neon-white);
-  font-size: 15px;
+  font-size: 18px;
   font-family: var(--font-mono);
 }
 
 .score-history {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  max-height: 260px;
+  gap: 6px;
+  max-height: 240px;
   overflow-y: auto;
 }
 
@@ -1840,53 +2086,134 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 6px;
-  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.01);
+  border-radius: 8px;
+  padding: 10px 12px;
 }
 
-.score-history-row div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.score-history-row strong {
+.score-history-title {
   color: var(--neon-white);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.score-history-row span:last-child {
+.score-history-sub {
   color: var(--text-muted);
   font-size: 10px;
+  margin-top: 2px;
+}
+
+.r-tag {
+  background: rgba(0, 188, 212, 0.12);
+  color: var(--neon-cyan);
+  border: 1px solid rgba(0, 188, 212, 0.2);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
 }
 
 .result-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  flex: 0 0 auto;
+  flex-shrink: 0;
   background: var(--text-muted);
 }
 
 .result-win {
   background: var(--neon-green);
+  box-shadow: 0 0 6px var(--neon-green);
 }
 
 .result-loss {
   background: var(--neon-red);
+  box-shadow: 0 0 6px var(--neon-red);
 }
 
 .result-breakeven {
   background: var(--neon-blue);
+  box-shadow: 0 0 6px var(--neon-blue);
 }
 
 .result-review,
 .result-idea {
   background: var(--neon-purple);
+}
+
+/* Playbook Desktop 2-Column Notion Workspace Layout */
+@media (min-width: 1025px) {
+  .playbook-full-workspace {
+    height: calc(100vh - 80px) !important;
+  }
+  
+  .playbook-full-workspace .playbook-panel {
+    height: 100% !important;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .playbook-journal-layout {
+    flex-direction: row !important;
+    align-items: stretch;
+    height: 100%;
+    min-height: 0;
+    gap: 24px;
+    flex: 1;
+  }
+
+  .playbook-list {
+    width: 260px;
+    min-width: 260px;
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    padding-right: 20px;
+    height: 100%;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .playbook-note-list {
+    max-height: none !important; /* Override mobile constraints */
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .playbook-editor {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow-y: auto;
+    padding-right: 12px;
+    margin-top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .playbook-editor::-webkit-scrollbar {
+    width: 4px;
+  }
+  .playbook-editor::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+  }
+  
+  /* Centered Notion reading margins for spacious feel */
+  .notion-editor {
+    max-width: 900px;
+    margin-left: 0; /* Align left but keep readable width */
+  }
+  
+  .notion-textarea {
+    flex: 1;
+    min-height: 250px !important;
+  }
 }
 
 /* Animations */
@@ -1917,9 +2244,8 @@ body {
   animation: rotate 0.8s infinite linear;
 }
 
-/* Mobile responsive specifics */
 /* Off-screen tab preservation styles to avoid unmounting/display:none iframe reload bugs */
-.chart-wrapper.tab-visible {
+.tab-visible {
   position: relative !important;
   width: 100% !important;
   height: 100% !important;
@@ -1928,7 +2254,7 @@ body {
   display: flex !important;
 }
 
-.chart-wrapper.tab-hidden {
+.tab-hidden {
   position: absolute !important;
   top: 0 !important;
   left: -9999px !important;
@@ -2395,4 +2721,513 @@ body {
   border-radius: 50%;
   animation: rotate 1s infinite linear;
   box-shadow: 0 0 15px rgba(0, 188, 212, 0.2);
+}
+
+/* ==========================================================================
+   Cyberpunk 2077 HUD Theme for Notion Playbook
+   ========================================================================== */
+:root {
+  --cyber-bg: #0a0a10;
+  --cyber-panel: #11111a;
+  --cyber-border: rgba(0, 240, 255, 0.15);
+  --cyber-border-hover: rgba(0, 240, 255, 0.4);
+  --cyber-cyan: #00f0ff;
+  --cyber-pink: #ff007f;
+  --cyber-green: #39ff14;
+  --cyber-purple: #bf00ff;
+  --cyber-yellow: #fffb00;
+  --cyber-text: #e2e2e9;
+  --cyber-muted: #727280;
+  --cyber-glow-cyan: 0 0 8px rgba(0, 240, 255, 0.4);
+  --cyber-glow-pink: 0 0 8px rgba(255, 0, 127, 0.4);
+  --cyber-glow-green: 0 0 8px rgba(57, 255, 20, 0.4);
+}
+
+/* Cyberpunk HUD Card border styles */
+.cyber-hud-card {
+  background: var(--cyber-panel) !important;
+  border: 1px solid var(--cyber-border) !important;
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(0, 240, 255, 0.05) !important;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px !important;
+}
+
+.cyber-hud-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-top: 2px solid var(--cyber-cyan);
+  border-left: 2px solid var(--cyber-cyan);
+}
+
+.cyber-hud-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 4px;
+  height: 4px;
+  border-bottom: 2px solid var(--cyber-cyan);
+  border-right: 2px solid var(--cyber-cyan);
+}
+
+.cyber-hud-card:hover {
+  border-color: var(--cyber-border-hover) !important;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.1), inset 0 0 15px rgba(0, 240, 255, 0.1) !important;
+}
+
+/* Neon Text Glows */
+.text-cyber-cyan {
+  color: var(--cyber-cyan) !important;
+  text-shadow: var(--cyber-glow-cyan);
+}
+
+.text-cyber-pink {
+  color: var(--cyber-pink) !important;
+  text-shadow: var(--cyber-glow-pink);
+}
+
+.text-cyber-green {
+  color: var(--cyber-green) !important;
+  text-shadow: var(--cyber-glow-green);
+}
+
+.text-cyber-purple {
+  color: var(--cyber-purple) !important;
+  text-shadow: 0 0 8px rgba(191, 0, 255, 0.4);
+}
+
+/* Cyberpunk Scanlines Background overlay */
+.cyberpunk-scanlines {
+  position: relative;
+  overflow: hidden;
+}
+
+.cyberpunk-scanlines::after {
+  content: " ";
+  display: block;
+  position: absolute;
+  top: 0; left: 0; bottom: 0; right: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+  z-index: 10;
+  background-size: 100% 3px, 6px 100%;
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+/* Cyber Stats HUD panel styling */
+.cyber-stat-bar-container {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cyber-stat-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyber-cyan), var(--cyber-purple));
+  box-shadow: var(--cyber-glow-cyan);
+  transition: width 0.6s cubic-bezier(0.1, 0.8, 0.3, 1);
+}
+
+/* Cyber Terminal / HUD Log console */
+.cyber-terminal-log {
+  background: #050508 !important;
+  border: 1px solid rgba(0, 240, 255, 0.1) !important;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #8f90a6;
+  margin-top: 10px;
+  box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+}
+
+.cyber-terminal-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.cyber-terminal-row:last-child {
+  margin-bottom: 0;
+}
+
+.cyber-terminal-row::before {
+  content: '>';
+  color: var(--cyber-cyan);
+  font-weight: bold;
+}
+
+/* Pulsing neon badge indicators */
+.cyber-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cyber-badge-win {
+  background: rgba(57, 255, 20, 0.1) !important;
+  color: var(--cyber-green) !important;
+  border-color: rgba(57, 255, 20, 0.3) !important;
+  box-shadow: 0 0 8px rgba(57, 255, 20, 0.15);
+}
+
+.cyber-badge-loss {
+  background: rgba(255, 0, 127, 0.1) !important;
+  color: var(--cyber-pink) !important;
+  border-color: rgba(255, 0, 127, 0.3) !important;
+  box-shadow: 0 0 8px rgba(255, 0, 127, 0.15);
+}
+
+.cyber-badge-be {
+  background: rgba(0, 240, 255, 0.1) !important;
+  color: var(--cyber-cyan) !important;
+  border-color: rgba(0, 240, 255, 0.3) !important;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.15);
+}
+
+.cyber-badge-idea {
+  background: rgba(191, 0, 255, 0.1) !important;
+  color: var(--cyber-purple) !important;
+  border-color: rgba(191, 0, 255, 0.3) !important;
+}
+
+.cyber-badge-review {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #a1a1a6 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Hologram Stats metric block */
+.notion-callout.cyber-callout {
+  background: rgba(0, 240, 255, 0.02) !important;
+  border: 1px dashed rgba(0, 240, 255, 0.2) !important;
+  box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.05);
+}
+
+/* Rules Checklist tech checkbox */
+.checklist-row.cyber-checklist {
+  background: rgba(0, 240, 255, 0.02) !important;
+  border: 1px solid rgba(0, 240, 255, 0.05) !important;
+  transition: all 0.3s ease;
+}
+
+.checklist-row.cyber-checklist:hover {
+  border-color: rgba(0, 240, 255, 0.2) !important;
+  box-shadow: inset 0 0 8px rgba(0, 240, 255, 0.05);
+}
+/* ==========================================================================
+   Legacy MT5 Workspace Skin
+   Ported from the older mt5-tradingview-backtester visual language.
+   ========================================================================== */
+
+.desktop-mode.app-container {
+  --legacy-bg: #0b0714;
+  --legacy-panel: #130d22;
+  --legacy-panel-2: #1b1130;
+  --legacy-control: #2b2141;
+  --legacy-control-hover: #3a2a59;
+  --legacy-border: #5b467f;
+  --legacy-border-soft: rgba(180, 92, 255, 0.38);
+  --legacy-text: #eee5ff;
+  --legacy-muted: #a895c7;
+  --legacy-cyan: #00e5ff;
+  --legacy-pink: #ff4fd8;
+  --legacy-purple: #b45cff;
+  --legacy-green: #31d158;
+  background:
+    linear-gradient(135deg, rgba(180, 92, 255, 0.1), transparent 32%),
+    linear-gradient(315deg, rgba(0, 229, 255, 0.08), transparent 34%),
+    var(--legacy-bg);
+  color: var(--legacy-text);
+}
+
+.desktop-mode .top-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, var(--legacy-panel-2) 0%, var(--legacy-panel) 100%);
+  border-bottom: 1px solid var(--legacy-border-soft);
+  box-shadow: 0 1px 18px rgba(180, 92, 255, 0.16);
+  z-index: 30;
+}
+
+.desktop-mode .toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  min-width: 0;
+}
+
+.desktop-mode .toolbar-group.right-aligned {
+  margin-left: auto;
+}
+
+.desktop-mode .toolbar-separator-v {
+  width: 1px;
+  height: 18px;
+  background: #2b2141;
+  margin: 0 4px;
+  flex: 0 0 auto;
+}
+
+.desktop-mode .brand-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+
+.desktop-mode .brand-mark {
+  color: var(--legacy-cyan);
+  filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.35));
+}
+
+.desktop-mode .brand-name {
+  font-size: 15px;
+  font-weight: 800;
+  background: linear-gradient(90deg, var(--legacy-cyan) 0%, var(--legacy-pink) 48%, var(--legacy-purple) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", sans-serif;
+  filter: drop-shadow(0 0 10px rgba(255, 79, 216, 0.32));
+  white-space: nowrap;
+}
+
+.desktop-mode .toolbar-btn,
+.desktop-mode .symbol-chip,
+.desktop-mode .timeframe-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  background: var(--legacy-control);
+  border: 1px solid var(--legacy-border);
+  border-radius: 4px;
+  color: var(--legacy-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.desktop-mode .timeframe-chip {
+  color: var(--legacy-muted);
+  cursor: default;
+}
+
+.desktop-mode .toolbar-btn:hover,
+.desktop-mode .symbol-chip:hover {
+  background: var(--legacy-control-hover);
+  border-color: var(--legacy-purple);
+  box-shadow: 0 0 14px rgba(180, 92, 255, 0.24);
+}
+
+.desktop-mode .toolbar-btn.active {
+  background: rgba(180, 92, 255, 0.18);
+  border-color: var(--legacy-purple);
+  color: #fff;
+}
+
+.desktop-mode .quit-btn {
+  width: 32px;
+  padding: 0;
+  color: var(--legacy-muted);
+}
+
+.desktop-mode .status-indicator {
+  height: 32px;
+  padding: 0 12px;
+  background: var(--legacy-control);
+  border: 1px solid var(--legacy-border);
+  border-radius: 4px;
+  gap: 6px;
+}
+
+.desktop-mode .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f23645;
+  animation: pulse 2s infinite;
+}
+
+.desktop-mode .status-dot.connected {
+  background: var(--legacy-green);
+}
+
+.desktop-mode .status-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--legacy-text);
+}
+
+.desktop-mode .main-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: rgba(11, 7, 20, 0.94);
+}
+
+.desktop-mode .main-viewport {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+}
+
+.desktop-mode .desktop-layout {
+  display: flex !important;
+  flex-direction: row !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  background: #0b0714;
+}
+
+.desktop-mode .chart-and-bottom {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  position: relative !important;
+}
+
+.desktop-mode .chart-container {
+  background: #0f0b19;
+  border-right: 1px solid #2b2141;
+}
+
+.desktop-mode .trading-aside {
+  width: 360px;
+  max-width: 360px;
+  min-width: 330px;
+  background: linear-gradient(180deg, #171026 0%, #100b1c 100%);
+  border-left: 1px solid var(--legacy-border-soft);
+  box-shadow: -10px 0 24px rgba(0, 0, 0, 0.28);
+}
+
+.desktop-mode .paper-trading-panel,
+.desktop-mode .bottom-panel,
+.desktop-mode .account-panel {
+  background: #130d22 !important;
+  border-top: 1px solid rgba(180, 92, 255, 0.32) !important;
+}
+
+.desktop-mode .chart-preloader-overlay {
+  background: rgba(11, 7, 20, 0.72);
+  color: var(--legacy-text);
+  backdrop-filter: blur(3px);
+}
+
+.desktop-mode .chart-preloader-spinner {
+  border-color: rgba(180, 92, 255, 0.2);
+  border-top-color: var(--legacy-cyan);
+}
+
+.desktop-mode .tool-drawer {
+  position: fixed;
+  top: 60px;
+  right: 18px;
+  bottom: 18px;
+  width: min(720px, calc(100vw - 36px));
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: #171026;
+  border: 1px solid var(--legacy-border);
+  border-radius: 6px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.62), 0 0 26px rgba(180, 92, 255, 0.16);
+  overflow: hidden;
+}
+
+.desktop-mode .tool-drawer-header {
+  height: 64px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #2b2141;
+  background: linear-gradient(180deg, #1b1130 0%, #171026 100%);
+}
+
+.desktop-mode .drawer-kicker {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--legacy-muted);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+.desktop-mode .tool-drawer-header h2 {
+  margin: 0;
+  color: var(--legacy-text);
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.desktop-mode .panel-close-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--legacy-muted);
+  cursor: pointer;
+  font-size: 24px;
+  line-height: 1;
+  transition: all 0.2s ease;
+}
+
+.desktop-mode .panel-close-btn:hover {
+  color: #fff;
+  background: var(--legacy-control);
+  border-color: var(--legacy-border);
+}
+
+.desktop-mode .tool-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+}
+
+.desktop-mode .tool-drawer .glass-panel,
+.desktop-mode .tool-drawer .playbook-panel-native,
+.desktop-mode .tool-drawer .data-manager-container,
+.desktop-mode .tool-drawer .auth-sync-container {
+  border-radius: 6px !important;
+  background: #130d22 !important;
+  border-color: #2b2141 !important;
+  box-shadow: none !important;
 }

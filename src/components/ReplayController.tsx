@@ -177,11 +177,6 @@ export const ReplayController: React.FC = () => {
     setShowStartMenu(false);
   };
 
-  const handleCloseReplay = () => {
-    if (confirm('Thoát chế độ Replay và tải lại biểu đồ thời gian thực?')) {
-      replayEngine.stop();
-    }
-  };
 
   if (state.totalBars === 0) return null;
 
@@ -327,17 +322,6 @@ export const ReplayController: React.FC = () => {
             title="Keyboard Shortcuts Guide"
           >
             <Keyboard size={15} />
-          </button>
-
-          <div className="vertical-divider"></div>
-
-          {/* 6. CLOSE / STOP REPLAY BUTTON */}
-          <button 
-            className="ctrl-btn btn-close-replay flex-center text-red"
-            onClick={handleCloseReplay}
-            title="Thoát Replay"
-          >
-            <X size={15} />
           </button>
         </div>
 

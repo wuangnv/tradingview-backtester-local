@@ -14,6 +14,8 @@ export interface PlaybookNote {
   rr: string;
   body: string;
   candleTime: number | null;
+  direction?: 'BUY' | 'SELL' | '';
+  chartLayout?: any;
   createdAt: number;
   updatedAt: number;
 }
@@ -54,15 +56,17 @@ function now(): number {
 
 function backtestTemplate(): string {
   return [
-    'Bias:',
+    '# Bias:',
+    'Bullish / Bearish daily structural alignment...',
     '',
-    'Entry trigger:',
+    '# Entry trigger:',
+    'Details on lower timeframe confirmation...',
     '',
-    'Risk:',
+    '# Risk & Management:',
+    'Stop loss location, partial target zones...',
     '',
-    'Management:',
-    '',
-    'Mistake / Lesson:'
+    '# Lesson:',
+    'Any execution error or psychological review...'
   ].join('\n');
 }
 
@@ -74,15 +78,29 @@ function seedWorkspace(): PlaybookWorkspace {
     notes: [
       {
         id: makeId('note'),
-        title: 'Mau review sau backtest',
-        symbol: 'EURUSD',
-        timeframe: 'H1',
-        setup: 'Liquidity sweep',
-        tags: ['Backtest', 'Review'],
-        result: 'review',
-        rr: '',
-        body: backtestTemplate(),
+        title: 'Review: XAUUSD Buy Setup',
+        symbol: 'XAUUSD',
+        timeframe: 'M5',
+        setup: 'Asian range sweep',
+        tags: ['Live Trade', 'XAUUSD', 'Sweep'],
+        result: 'win',
+        rr: '3.5',
+        direction: 'BUY',
+        body: [
+          '# Bias:',
+          'Bullish bias following daily market structure break.',
+          '',
+          '# Entry trigger:',
+          'Price swept London low / Asian Range low and showed a strong bullish structural shift (MSB) on M1 timeframe with a fair value gap (FVG) retest.',
+          '',
+          '# Risk & Management:',
+          '10 pip stop below the swing low. Managed to secure partials at 2R, runner hit target at 3.5R.',
+          '',
+          '# Lesson:',
+          'Clean sweep with high volume. Patience pays off.'
+        ].join('\n'),
         candleTime: null,
+        chartLayout: null,
         createdAt,
         updatedAt: createdAt
       }
@@ -91,17 +109,18 @@ function seedWorkspace(): PlaybookWorkspace {
       {
         id: makeId('setup'),
         title: 'Asian range sweep',
-        status: 'testing',
-        market: 'London open',
+        status: 'active',
+        market: 'London / NY Session',
         timeframe: 'M5-M15',
         checklist: [
-          'Asian range ro rang',
-          'Sweep mot dau range',
-          'Dong nen quay lai trong range',
-          'Target ve midpoint hoac dau doi dien'
+          'Asian range is clearly defined with clean highs/lows.',
+          'Price sweeps either the high or low of the Asian range at London Open.',
+          'Candle closes back inside the Asian range (rejection).',
+          'Target the midpoint or the opposite end of the range.',
+          'Stop loss placed just outside the sweep candle wick.'
         ],
-        notes: 'Uu tien EUR/GBP pairs khi spread binh thuong. Bo qua luc tin manh.',
-        sampleSize: 0,
+        notes: 'Best performed on EURUSD and GBPUSD. Avoid trading during major high-impact news.',
+        sampleSize: 12,
         createdAt,
         updatedAt: createdAt
       },
@@ -109,16 +128,16 @@ function seedWorkspace(): PlaybookWorkspace {
         id: makeId('setup'),
         title: 'NY continuation',
         status: 'testing',
-        market: 'New York open',
+        market: 'New York Session',
         timeframe: 'M5-M15',
         checklist: [
-          'London impulse ro huong',
-          'NY pullback sweep minor liquidity',
-          'Structure shift ve lai huong London',
-          'R:R toi thieu 1.5'
+          'London session established a clear, strong impulse trend.',
+          'NY pullback sweeps a minor structure point (inducement).',
+          'Market structure shift (MSS) occurs on M1/M5 back in the direction of the London trend.',
+          'Minimum Risk to Reward (R:R) ratio of 1:2.'
         ],
-        notes: 'Chi dung khi London da co impulse sach va pullback khong pha cau truc lon.',
-        sampleSize: 0,
+        notes: 'NY session usually continues London direction if there is no major counter-trend daily bias.',
+        sampleSize: 5,
         createdAt,
         updatedAt: createdAt
       }
@@ -134,7 +153,9 @@ function normalizeWorkspace(workspace: PlaybookWorkspace): PlaybookWorkspace {
       candleTime: note.candleTime ?? null,
       tags: note.tags ?? [],
       result: note.result ?? 'idea',
-      rr: note.rr ?? ''
+      rr: note.rr ?? '',
+      direction: note.direction ?? '',
+      chartLayout: note.chartLayout ?? null
     })),
     setups: (workspace.setups || []).map(setup => ({
       ...setup,
@@ -178,6 +199,8 @@ export const playbookService = {
       rr: '',
       body: backtestTemplate(),
       candleTime: null,
+      direction: '',
+      chartLayout: null,
       createdAt,
       updatedAt: createdAt,
       ...input
